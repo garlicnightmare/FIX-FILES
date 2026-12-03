@@ -1,0 +1,38 @@
+Testarossa observer fix - install steps (Windows)
+
+1. Stop the observer. Make sure ONLY ONE copy is running (see note below).
+2. Back up, then overwrite these two files in C:\AI\JARVIS\ComputerAwareness\ :
+     observer.py
+     blender_window_capture.py
+3. Start the observer again, then press Ctrl+Alt+J if you use the authorizer.
+
+What changed
+- observer.py: restored the deleted _CONTROL_KEYS / _CONTROL_APPS tables
+  (launch_app, press_key, press_chord work again).
+- Blender stream: if Blender can't be captured it now answers HTTP 503 with a JSON
+  reason (not_running / minimized / no_window / blank_frame / render_failed)
+  instead of dropping the connection. Mid-stream it re-sends the last good frame
+  for up to 120 s, tagged with an "X-Blender-Status: stale-<reason>" header.
+- One-shot "blender_window_capture" operation reuses a frame up to 10 s old,
+  otherwise returns an error whose detail now names the reason.
+- Expected Blender states no longer write a traceback each time (one short log
+  line per reason every 5 minutes).
+- Observer start-up retries every 5 s if the 172.30.50.1 adapter isn't up yet,
+  instead of exiting.
+- blender_window_capture.py: finds Blender by exe name (any install folder) and
+  falls back to Blender's window class if Windows hides the exe path (elevated).
+  Detects blank frames. Keeps the last good frame.
+
+Not changed / limits
+- A minimized Blender still cannot be drawn by Windows; you get the last frame
+  (labelled stale) for up to 2 minutes, then a clear "minimized" reason.
+  Seeing Blender while minimized needs a render from inside Blender (next step).
+- The Linux UI code that prints "Windows observer unreachable" was not in the
+  archive, so that text will not change until the UI reads the new 503 reason.
+
+Note: Testarossa-ComputerAwareness.ps1 installs a DIFFERENT, older observer to
+%LOCALAPPDATA%\Testarossa\ComputerAwareness that has no Blender stream at all.
+If that one is what's running on port 8766, Blender can never be read.
+
+Optional: test_observer_fixes.py (needs observer.py, blender_window_capture.py,
+window_selection.py and a dummy observer.key (64 hex chars) beside it; run on any machine with Pillow).
